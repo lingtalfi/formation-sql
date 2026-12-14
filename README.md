@@ -10,6 +10,7 @@ Support de cours pour la certification **RS7205 – Langage SQL : Exploiter une 
 
 1. Installer MySQL 8 et DBeaver, puis charger [`db/essais_cliniques.sql`](db/essais_cliniques.sql) : voir le [module 0](cours/00-accueil.md).
 2. Comprendre le domaine de la base (essais cliniques, acteurs, KPI), même sans rien y connaître : [**Comprendre la base**](db/comprendre-la-base.md).
+   - **PostgreSQL** : charger plutôt [`db/essais_cliniques_postgres.sql`](db/essais_cliniques_postgres.sql) dans une base `essais_cliniques` créée au préalable, et garder sous les yeux la [fiche MySQL → PostgreSQL](cours/fiche-mysql-postgresql.md) (équivalents des fonctions du cours et pièges).
 3. Référence technique de la base (tables, colonnes, schéma) : [`db/README.md`](db/README.md).
 
 ## Sommaire
