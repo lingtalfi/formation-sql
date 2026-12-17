@@ -94,6 +94,8 @@ START TRANSACTION;  …  COMMIT;   |   ROLLBACK;
 
 👉 [`quiz/examen-blanc.md`](../quiz/examen-blanc.md) — un cas pratique et 30 questions. Faites-le en temps limité (**1 h 30**), sans le cours, puis corrigez-vous avec [`quiz/examen-blanc-corrige.md`](../quiz/examen-blanc-corrige.md).
 
+👉 Ensuite, la [série d'entraînement](../quiz/entrainement-certification.md) : un nouveau cas pratique et 15 questions au format de l'examen, avec un [corrigé expliqué pas à pas](../quiz/entrainement-certification-corrige.md). Chaque corrigé donne la démarche, la solution et le piège à éviter.
+
 ---
 
 ## 7.4 Bonus : les fonctions de fenêtrage
