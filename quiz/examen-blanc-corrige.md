@@ -331,4 +331,4 @@ COMMIT;
 
 **B30. b.** Après `IN`, la sous-requête renvoie une liste de valeurs : **une** colonne, et autant de lignes qu'on veut. « Une seule valeur » n'est exigé qu'après `=`, `<`, `>`…
 
-**Barème indicatif** : partie A sur 40 (5 points par question), partie B sur 60 (2 points par question, réponse entièrement juste exigée pour les QCM). Objectif : 70 / 100.
+**Barème (format de la certification ENI RS7205)** : note sur 1000. Partie A : 87,5 points par cas pratique (700 points) ; partie B : 10 points par question (300 points, réponse entièrement juste exigée pour les QCM). Certificat à partir de 700 / 1000. Sources : fiche France compétences RS7205 et fiche ENI (liens en tête de l'examen blanc).
