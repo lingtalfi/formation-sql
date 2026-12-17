@@ -475,6 +475,8 @@ ORDER BY nb_inclus DESC;
 - `MIN` et `MAX` marchent aussi sur les dates (la plus ancienne, la plus récente).
 - Les agrégats ignorent les NULL (sauf `COUNT(*)`) : `AVG` ne divise que par les valeurs présentes ; pour `DERM-05`, tout est NULL, sauf `COUNT(p.id)` qui vaut 0.
 - `EXTRACT(YEAR FROM …)` marche en PostgreSQL et en MySQL ; `YEAR()` est propre à MySQL.
+- **`JOIN` ou `LEFT JOIN` ?** Se demander : « est-ce que je veux voir aussi les lignes de gauche qui n'ont **aucune** correspondance ? » Oui (« y compris les études sans patient », « 0 pour… ») : `LEFT JOIN`. Non : `JOIN`. Un `LEFT JOIN` mis par réflexe ajoute des lignes pleines de NULL, fausse un `COUNT(*)` et cache l'intention de la requête.
+- Piège : une condition sur la table de droite dans le `WHERE` (`WHERE p.bras = 'A'`) élimine les lignes NULL et transforme le `LEFT JOIN` en simple `JOIN`. Pour garder le `LEFT JOIN`, elle va dans le `ON`.
 
 **R12**
 
