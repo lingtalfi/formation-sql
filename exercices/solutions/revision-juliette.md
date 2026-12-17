@@ -346,7 +346,7 @@ Attention en MySQL : `SELECT … INTO` existe, mais range une valeur dans une **
 ```sql
 SELECT e.code,
        COUNT(p.id)                                          AS nb_inclus,
-       ROUND(AVG(YEAR(p.date_inclusion) - p.annee_naissance)) AS age_moyen,
+       ROUND(AVG(EXTRACT(YEAR FROM p.date_inclusion) - p.annee_naissance)) AS age_moyen,
        MIN(p.date_inclusion)                                AS premiere,
        MAX(p.date_inclusion)                                AS derniere
 FROM etude e
