@@ -74,6 +74,14 @@ SELECT centre_id FROM patient;
 SELECT DISTINCT ec.centre_id FROM etude_centre ec
 WHERE NOT EXISTS (SELECT 1 FROM patient p WHERE p.centre_id = ec.centre_id);
 ```
+- Troisième écriture, avec `LEFT JOIN` : on garde les lignes de gauche restées sans patient.
+
+```sql
+SELECT DISTINCT ec.centre_id
+FROM etude_centre ec
+LEFT JOIN patient p ON p.centre_id = ec.centre_id
+WHERE p.id IS NULL;
+```
 
 **R3**
 
@@ -125,6 +133,12 @@ FROM (SELECT patient_id FROM evenement_indesirable
 **Les deux pièges**
 - **Partir de la bonne table** : avec `SELECT id FROM patient`, on prendrait aussi les patients sans aucun événement.
 - **Comparer la bonne colonne** : dans `evenement_indesirable`, `id` est le numéro de l'événement, pas du patient. Le SGBD ne vérifie que le nombre et le type des colonnes, pas leur sens : la requête tournerait sans erreur, avec un résultat faux.
+
+**Ce que contient `evenement_indesirable`**
+- Une ligne = **un événement**. Tout patient qui y figure a donc eu au moins un événement.
+- Un patient y apparaît **une fois par événement** : pour lister des patients, il faut retirer les doublons (`DISTINCT`, ou `EXCEPT` / `INTERSECT` qui le font d'office).
+- Un patient sans événement **n'y figure pas** : pour le trouver, partir de `patient` (`NOT EXISTS` ou `LEFT JOIN … IS NULL`).
+- « A eu un événement » ne veut pas dire « grave » : la gravité est dans la colonne `grave`, ligne par ligne.
 
 ## 2. Sous-requêtes imbriquées et corrélées
 
@@ -232,6 +246,19 @@ WHERE ec.objectif_inclusions <= (SELECT COUNT(*)
 - **Corrélée** (R6) : elle cite une table de la requête du dessus (ici `ec`). Exécutée seule, elle plante (`ec` n'existe pas). Elle tourne **une fois par ligne**.
 - Pour la reconnaître : un alias venu de l'extérieur dans la sous-requête.
 
+**À quoi sert une corrélée** : poser une question **différente pour chaque ligne**. Une non corrélée pose une seule question pour tout le monde. Exemple : les patients nés avant la moyenne **de leur propre étude** (le seuil change à chaque ligne) :
+
+```sql
+SELECT p.code_patient
+FROM patient p
+WHERE p.annee_naissance < (SELECT AVG(p2.annee_naissance)
+                           FROM patient p2
+                           WHERE p2.etude_id = p.etude_id);
+```
+Trois usages typiques : `EXISTS` / `NOT EXISTS` (de loin le plus fréquent), comparer une ligne à son propre groupe, comparer à un compte propre à la ligne (R6). Défaut : en principe recalculée pour chaque ligne, donc parfois lente (les SGBD l'optimisent souvent).
+
+Phrase à retenir : une non corrélée se calcule **une fois, avant** la requête ; une corrélée se calcule **pour chaque ligne**, avec les valeurs de cette ligne.
+
 **À expliquer**
 - Les alias sont indispensables : sans `ec` et `p`, on ne sait pas de quel `etude_id` on parle.
 - `COUNT(*)` renvoie toujours une valeur (0 si aucun patient) : la comparaison marche aussi pour un couple sans patient.
@@ -280,6 +307,8 @@ WHERE EXISTS (SELECT 1
 
 **À expliquer**
 - `EXISTS` répond seulement vrai ou faux : il ne regarde pas les valeurs renvoyées. `SELECT 1` est une convention ; `SELECT *` donnerait le même résultat (question piège Q5).
+- La sous-requête renvoie **des lignes**, pas une valeur : une ligne `1` par correspondance trouvée, ou **zéro ligne** (pas NULL). `EXISTS` vaut vrai s'il y a **au moins une ligne**, même une ligne qui contient NULL (`SELECT NULL …`). C'est pour ça que les NULL ne le piègent pas.
+- Ne pas confondre avec R4 : une sous-requête placée après `=` ou `>` renvoie une **valeur**, et NULL si elle ne trouve rien.
 - Le SGBD s'arrête dès la première ligne trouvée : un investigateur principal de 3 études n'apparaît qu'une fois, sans `DISTINCT`. Une jointure, elle, le répéterait 3 fois.
 - Équivalent avec `IN` : `WHERE i.id IN (SELECT investigateur_principal_id FROM etude_centre)`.
 
@@ -477,6 +506,9 @@ ORDER BY nb_inclus DESC;
 - `EXTRACT(YEAR FROM …)` marche en PostgreSQL et en MySQL ; `YEAR()` est propre à MySQL.
 - **`JOIN` ou `LEFT JOIN` ?** Se demander : « est-ce que je veux voir aussi les lignes de gauche qui n'ont **aucune** correspondance ? » Oui (« y compris les études sans patient », « 0 pour… ») : `LEFT JOIN`. Non : `JOIN`. Un `LEFT JOIN` mis par réflexe ajoute des lignes pleines de NULL, fausse un `COUNT(*)` et cache l'intention de la requête.
 - Piège : une condition sur la table de droite dans le `WHERE` (`WHERE p.bras = 'A'`) élimine les lignes NULL et transforme le `LEFT JOIN` en simple `JOIN`. Pour garder le `LEFT JOIN`, elle va dans le `ON`.
+- **Table de gauche** = celle écrite **avant** `LEFT JOIN` (celle du `FROM`) ; table de droite = celle écrite après. L'ordre dans le `ON` ne compte pas. Avec plusieurs jointures, « la gauche » est tout ce qui a été construit avant. Test : « je veux tous les **quoi** ? » → cette table dans le `FROM`.
+- **La question que chacune pose** : `FROM centre c JOIN patient p` = « les patients, avec le nom de leur centre » (un centre sans patient n'apparaît pas) ; `FROM centre c LEFT JOIN patient p` = « tous les centres, avec leurs patients s'ils en ont » (le centre sans patient apparaît une fois, avec NULL). Ajouter `WHERE p.id IS NULL` donne les centres sans patient.
+- `RIGHT JOIN` garde toute la table de droite ; on préfère inverser les tables et écrire un `LEFT JOIN`.
 
 **R12**
 
@@ -571,6 +603,7 @@ ORDER BY nb_ei DESC;
 - `HAVING` car la condition porte sur un agrégat, calculé **après** le regroupement ; `WHERE` filtre les lignes **avant**. `WHERE COUNT(*) >= 20` est une erreur (question piège Q4).
 - Ordre d'exécution à donner : `FROM` / `JOIN` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY`. C'est pour ça que l'alias `nb_ei` est accepté dans `ORDER BY`, pas dans `WHERE`.
 - Ici `COUNT(*)` est juste : jointures internes, donc pas de ligne complétée par des NULL.
+- On combine les deux filtres : `WHERE ei.grave = TRUE` (les lignes, avant) puis `HAVING COUNT(*) >= 5` (les groupes, après) donne les centres qui ont au moins 5 événements **graves**.
 
 ## 6. Questions pièges
 
