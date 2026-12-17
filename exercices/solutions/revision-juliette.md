@@ -31,7 +31,16 @@ WHERE e.promoteur = 'Biomédix';
 ```
 <!-- /resultat -->
 
-Les deux `SELECT` renvoient une seule colonne, du même type. `INTERSECT` retire aussi les doublons.
+**Comment la lire**
+- Premier `SELECT` : les villes qui ont au moins un centre dans une étude Alvéa. Deux jointures, car la ville est dans `centre`, le promoteur dans `etude`, et `etude_centre` fait le lien.
+- Second `SELECT` : la même requête, avec Biomédix.
+- `INTERSECT` ne garde que les villes présentes dans les deux listes.
+
+**À expliquer**
+- Les deux `SELECT` doivent renvoyer le même nombre de colonnes, de types compatibles (ici une seule : `ville`).
+- `INTERSECT` retire les doublons : Tours n'apparaît qu'une fois, même avec plusieurs centres.
+- Piège : `WHERE e.promoteur IN ('Laboratoires Alvéa', 'Biomédix')` veut dire **OU**, pas ET (presque toutes les villes sortent). Et `promoteur = 'Alvéa' AND promoteur = 'Biomédix'` renvoie toujours 0 ligne : une ligne n'a qu'un promoteur. Il faut comparer **plusieurs lignes**, d'où `INTERSECT`.
+- Autre écriture acceptée, sans `INTERSECT` : filtrer avec ce `IN`, puis `GROUP BY c.ville HAVING COUNT(DISTINCT e.promoteur) = 2`.
 
 **R2**
 
@@ -51,7 +60,20 @@ SELECT centre_id FROM patient;
 ```
 <!-- /resultat -->
 
-L'ordre compte : `patient EXCEPT etude_centre` donnerait les centres qui ont des patients sans participer à une étude (aucun).
+**Comment la lire**
+- Premier `SELECT` : les centres qui participent à une étude.
+- Second `SELECT` : les centres qui ont au moins un patient.
+- `EXCEPT` garde ceux de la première liste absents de la seconde.
+
+**À expliquer**
+- **L'ordre compte** : `patient EXCEPT etude_centre` donnerait les centres qui ont des patients sans participer à une étude (aucun).
+- Sous Oracle, `EXCEPT` s'appelle **`MINUS`**.
+- Même résultat avec `NOT EXISTS` (voir R8) :
+
+```sql
+SELECT DISTINCT ec.centre_id FROM etude_centre ec
+WHERE NOT EXISTS (SELECT 1 FROM patient p WHERE p.centre_id = ec.centre_id);
+```
 
 **R3**
 
@@ -75,8 +97,6 @@ SELECT patient_id FROM evenement_indesirable WHERE grave = TRUE;
 ```
 <!-- /resultat -->
 
-On part de `evenement_indesirable` (et non de `patient`) car l'énoncé demande ceux qui ont eu **au moins un** événement. Et on compare bien `patient_id` des deux côtés : `id` serait l'identifiant de l'événement.
-
 Pour les compter :
 
 ```sql
@@ -95,6 +115,16 @@ FROM (SELECT patient_id FROM evenement_indesirable
 1 ligne
 ```
 <!-- /resultat -->
+
+**Comment la lire**
+- Premier `SELECT` : les patients qui ont eu au moins un événement.
+- Second `SELECT` : ceux qui ont eu au moins un événement grave.
+- `EXCEPT` : ceux qui n'ont eu que des événements non graves.
+- Pour compter, la requête passe dans le `FROM` : c'est une **table dérivée**, l'alias (`t`) y est obligatoire.
+
+**Les deux pièges**
+- **Partir de la bonne table** : avec `SELECT id FROM patient`, on prendrait aussi les patients sans aucun événement.
+- **Comparer la bonne colonne** : dans `evenement_indesirable`, `id` est le numéro de l'événement, pas du patient. Le SGBD ne vérifie que le nombre et le type des colonnes, pas leur sens : la requête tournerait sans erreur, avec un résultat faux.
 
 ## 2. Sous-requêtes imbriquées et corrélées
 
@@ -118,7 +148,14 @@ WHERE objectif_inclusions > (SELECT AVG(objectif_inclusions) FROM etude);
 ```
 <!-- /resultat -->
 
-La sous-requête tourne une seule fois (moyenne = 78) : elle est **imbriquée**, non corrélée.
+**Comment la lire**
+- La sous-requête calcule la moyenne des objectifs. Elle renvoie **une seule valeur** : 78.
+- La requête principale garde les études au-dessus : c'est comme écrire `WHERE objectif_inclusions > 78`.
+
+**À expliquer**
+- `WHERE objectif_inclusions > AVG(objectif_inclusions)` est **interdit** : pas d'agrégat dans le `WHERE`. La sous-requête contourne cette interdiction.
+- Une sous-requête à une seule valeur s'utilise avec `=`, `>`, `<`. Si elle renvoyait plusieurs lignes, ces opérateurs provoqueraient une erreur : il faudrait `IN` (R5).
+- Elle est **imbriquée** (non corrélée) : elle ne dépend pas de la requête du dessus et tourne une seule fois.
 
 **R5**
 
@@ -142,6 +179,23 @@ WHERE date_inclusion IS NOT NULL
 … 21 lignes au total (5 affichées)
 ```
 <!-- /resultat -->
+
+**Comment la lire**
+- La sous-requête renvoie la **liste** des `id` des centres de Lyon, d'où le `IN`.
+- La requête principale garde les patients dont le `centre_id` est dans cette liste.
+- `date_inclusion IS NOT NULL` : seulement les patients **inclus** (les autres sont sélectionnés, pas encore inclus).
+
+**À expliquer**
+- **`=` au lieu de `IN`** : ça marche tant que Lyon n'a qu'un centre, puis ça plante (« la sous-requête renvoie plus d'une ligne ») dès qu'il y en a deux. Avec une sous-requête, `IN` est le choix sûr.
+- Même résultat avec une jointure ; à l'examen, on impose parfois l'une ou l'autre forme :
+
+```sql
+SELECT p.code_patient
+FROM patient p
+JOIN centre c ON c.id = p.centre_id
+WHERE c.ville = 'Lyon' AND p.date_inclusion IS NOT NULL;
+```
+- Encore une sous-requête **imbriquée**. R6 sera **corrélée**.
 
 **R6**
 
@@ -168,7 +222,20 @@ WHERE ec.objectif_inclusions <= (SELECT COUNT(*)
 ```
 <!-- /resultat -->
 
-La sous-requête cite `ec`, une table de la requête du dessus : elle est **corrélée**, recalculée pour chaque ligne de `etude_centre`.
+**Comment la lire**
+- La requête principale parcourt `etude_centre` ligne par ligne : un couple (étude, centre) et son objectif.
+- La sous-requête compte les patients inclus **pour ce couple-là** : elle cite `ec.etude_id` et `ec.centre_id`, qui viennent de la requête du dessus.
+- Pour chaque ligne, on compare l'objectif au nombre compté ; la ligne est gardée si l'objectif est atteint.
+
+**Imbriquée ou corrélée (la notion clé)**
+- **Imbriquée** (R4, R5) : la sous-requête ne dépend de rien, on peut l'exécuter seule. Elle tourne **une fois**.
+- **Corrélée** (R6) : elle cite une table de la requête du dessus (ici `ec`). Exécutée seule, elle plante (`ec` n'existe pas). Elle tourne **une fois par ligne**.
+- Pour la reconnaître : un alias venu de l'extérieur dans la sous-requête.
+
+**À expliquer**
+- Les alias sont indispensables : sans `ec` et `p`, on ne sait pas de quel `etude_id` on parle.
+- `COUNT(*)` renvoie toujours une valeur (0 si aucun patient) : la comparaison marche aussi pour un couple sans patient.
+- `EXISTS` (R7) s'utilise presque toujours avec une sous-requête corrélée.
 
 ## 3. EXISTS et NOT EXISTS
 
@@ -207,7 +274,14 @@ WHERE EXISTS (SELECT 1
 ```
 <!-- /resultat -->
 
-Lecture : « garde l'investigateur s'il **existe** une ligne de `etude_centre` où il est principal ». Équivalent : `WHERE i.id IN (SELECT investigateur_principal_id FROM etude_centre)`.
+**Comment la lire**
+- « Garde l'investigateur s'il **existe** au moins une ligne de `etude_centre` où il est investigateur principal. »
+- La sous-requête est **corrélée** : elle cite `i.id`, l'investigateur en cours d'examen.
+
+**À expliquer**
+- `EXISTS` répond seulement vrai ou faux : il ne regarde pas les valeurs renvoyées. `SELECT 1` est une convention ; `SELECT *` donnerait le même résultat (question piège Q5).
+- Le SGBD s'arrête dès la première ligne trouvée : un investigateur principal de 3 études n'apparaît qu'une fois, sans `DISTINCT`. Une jointure, elle, le répéterait 3 fois.
+- Équivalent avec `IN` : `WHERE i.id IN (SELECT investigateur_principal_id FROM etude_centre)`.
 
 **R8**
 
@@ -231,6 +305,15 @@ WHERE NOT EXISTS (SELECT 1
 2 lignes
 ```
 <!-- /resultat -->
+
+**Comment la lire**
+- « Garde le centre s'il **n'existe aucun** patient de ce centre avec un événement grave. »
+- La sous-requête joint `patient` et `evenement_indesirable`, puis se rattache au centre en cours par `p.centre_id = c.id` (corrélée).
+
+**À expliquer**
+- `NOT EXISTS` est la forme naturelle de « ceux qui n'ont pas de… ».
+- Un centre sans aucun patient sort aussi : il n'existe chez lui aucun événement grave. C'est logique, mais à signaler.
+- Erreur fréquente : oublier la condition de corrélation (`p.centre_id = c.id`). La sous-requête cherche alors un événement grave n'importe où dans la base : elle en trouve, et aucun centre ne sort.
 
 **R9**
 
@@ -283,6 +366,12 @@ WHERE NOT EXISTS (SELECT 1 FROM investigateur s WHERE s.superviseur_id = i.id);
 <!-- /resultat -->
 
 Autre correction possible : `NOT IN (SELECT superviseur_id FROM investigateur WHERE superviseur_id IS NOT NULL)`. Règle à retenir : pour « ceux qui n'ont pas de… », préférez `NOT EXISTS`.
+
+**À expliquer**
+- Faire écrire la version `NOT IN` **avant** d'expliquer, et demander pourquoi elle renvoie 0 ligne. C'est la question d'examen la plus probable.
+- Le raisonnement : la liste contient des NULL (les chefs de service n'ont pas de superviseur) ; `id <> NULL` vaut « inconnu », jamais vrai ; un seul « inconnu » dans un `AND` suffit à faire échouer la condition, pour toutes les lignes.
+- `NOT EXISTS` n'a pas ce problème : il cherche une ligne, il ne compare pas à une liste.
+- `IN` (sans `NOT`) n'a pas ce piège : un NULL dans la liste ne gêne pas.
 
 ## 4. SELECT INTO et tables temporaires
 
@@ -339,6 +428,13 @@ ORDER BY nb_graves DESC;
 
 Attention en MySQL : `SELECT … INTO` existe, mais range une valeur dans une **variable** (`SELECT COUNT(*) INTO @nb FROM patient;`).
 
+**À expliquer**
+- `SELECT … INTO t` est la syntaxe du **SQL standard et de SQL Server** ; en **PostgreSQL** (la base de l'e-learning) et MySQL, on écrit `CREATE TABLE t AS SELECT …`. À l'examen ENI, les deux peuvent apparaître.
+- La table **ne doit pas exister** avant ; pour ajouter des lignes à une table existante : `INSERT INTO … SELECT`.
+- Seules les colonnes et les données sont copiées : **ni clé primaire, ni clés étrangères, ni index**.
+- `TEMPORARY` : la table disparaît à la fin de la session (utile pour un calcul intermédiaire).
+- Intérêt : on fait une fois la requête lourde (3 tables), puis on interroge le résultat simplement.
+
 ## 5. Agrégats sur plusieurs tables
 
 **R11**
@@ -372,6 +468,13 @@ ORDER BY nb_inclus DESC;
 - `LEFT JOIN` pour garder `DERM-05`, qui n'a aucun patient.
 - La condition `date_inclusion IS NOT NULL` va dans le `ON` : dans le `WHERE`, elle éliminerait la ligne de `DERM-05` (où `p.date_inclusion` vaut NULL).
 - `COUNT(p.id)` donne 0 à `DERM-05` ; `COUNT(*)` donnerait 1 (la ligne complétée par des NULL).
+
+**À expliquer**
+- Chaque agrégat se calcule **par groupe** (une ligne par étude grâce au `GROUP BY`).
+- Règle du `GROUP BY` : toute colonne du `SELECT` qui n'est pas dans un agrégat doit être dans le `GROUP BY` (ici `e.code`).
+- `MIN` et `MAX` marchent aussi sur les dates (la plus ancienne, la plus récente).
+- Les agrégats ignorent les NULL (sauf `COUNT(*)`) : `AVG` ne divise que par les valeurs présentes ; pour `DERM-05`, tout est NULL, sauf `COUNT(p.id)` qui vaut 0.
+- `EXTRACT(YEAR FROM …)` marche en PostgreSQL et en MySQL ; `YEAR()` est propre à MySQL.
 
 **R12**
 
@@ -427,6 +530,11 @@ GROUP BY e.code;
 
 `DISTINCT` sauve les comptages, pas les sommes ni les moyennes : pour celles-là, agrégez chaque table à part dans une sous-requête.
 
+**À expliquer**
+- Faire lancer la version fausse d'abord : 680 centres pour CARDIO-01, c'est absurde, et c'est ce qui fait comprendre.
+- Pourquoi : chaque centre de l'étude est combiné avec chaque patient de l'étude (5 centres × 136 patients = 680 lignes). Les deux tables sont liées à `etude`, pas entre elles.
+- Le réflexe : avant d'agréger, se demander « combien de lignes ma jointure produit-elle par étude ? ».
+
 **R13**
 
 ```sql
@@ -452,7 +560,15 @@ ORDER BY nb_ei DESC;
 ```
 <!-- /resultat -->
 
-`HAVING` : la condition porte sur un agrégat, calculé **après** le regroupement. `WHERE` filtre les lignes **avant**.
+**Comment la lire**
+- Les jointures donnent une ligne par événement, avec son centre.
+- `GROUP BY c.nom` : un groupe par centre ; `COUNT(*)` compte ses événements, `MAX(ei.grade)` donne le pire grade.
+- `HAVING` ne garde que les groupes d'au moins 20 événements.
+
+**À expliquer**
+- `HAVING` car la condition porte sur un agrégat, calculé **après** le regroupement ; `WHERE` filtre les lignes **avant**. `WHERE COUNT(*) >= 20` est une erreur (question piège Q4).
+- Ordre d'exécution à donner : `FROM` / `JOIN` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY`. C'est pour ça que l'alias `nb_ei` est accepté dans `ORDER BY`, pas dans `WHERE`.
+- Ici `COUNT(*)` est juste : jointures internes, donc pas de ligne complétée par des NULL.
 
 ## 6. Questions pièges
 
