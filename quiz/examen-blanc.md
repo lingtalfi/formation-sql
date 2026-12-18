@@ -1,11 +1,14 @@
-# Examen blanc — Langage SQL
+# Entraînement à la certification SQL ENI (RS7205) : examen blanc
 
-> **Durée conseillée** : 1 h 30 · sans le cours · corrigé : [`examen-blanc-corrige.md`](examen-blanc-corrige.md)
-> Partie A : cas pratique sur la base `essais_cliniques` (requêtes à écrire et exécuter).
-> Partie B : 30 questions. **QCU** = une seule bonne réponse ; **QCM** = une ou plusieurs bonnes réponses.
-> Sauf mention contraire, les questions de la partie B portent sur le **SQL standard**.
+> **Sujet d'entraînement** : la répartition des exercices et des questions est différente de celle de l'épreuve officielle.
 >
-> **Barème (format de la certification ENI RS7205)** : note sur **1000**, certificat obtenu à partir de **700**. Comme à l'examen, un cas pratique pèse beaucoup plus qu'une question (environ dix fois à l'examen réel : 9 cas pratiques et 26 questions).
+> **Durée conseillée** : 1 h 30, sans le cours.
+>
+> - **Partie A** : cas pratique sur la base `essais_cliniques` (requêtes à écrire et exécuter).
+> - **Partie B** : 30 questions. **QCU** = une seule bonne réponse ; **QCM** = une ou plusieurs bonnes réponses. Sauf mention contraire, elles portent sur le **SQL standard**.
+>
+> **Barème d'entraînement** : note sur **1000**, objectif **700** (le seuil de réussite de la certification). Les cas pratiques pèsent nettement plus que les questions.
+>
 > - Partie A : 8 cas pratiques × 87,5 points = **700 points** (requête juste et résultat exact : tous les points ; résultat faux : 0).
 > - Partie B : 30 questions × 10 points = **300 points** (QCM : réponse entièrement juste exigée).
 >

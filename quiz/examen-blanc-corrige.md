@@ -1,6 +1,7 @@
 # Examen blanc : corrigé expliqué
 
 > Pour chaque requête : la **démarche**, la solution avec son résultat sur la base, et le **piège** à éviter. Pour chaque question : la bonne réponse et pourquoi les autres sont fausses.
+> **La certification évalue le SQL standard** : c'est la réponse attendue à l'examen. Les variantes propres à MySQL (ou à un autre logiciel) citées dans les pièges sont données en complément.
 > Pour aller plus loin : la [série d'entraînement](entrainement-certification.md), au même format, avec son [corrigé expliqué](entrainement-certification-corrige.md).
 
 ## Partie A : Cas pratique
